@@ -4,16 +4,24 @@ on:
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 jobs:
-  deploy:
+  implantar:
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install
-      - run: npm run build
+      - name: Preparar projeto
+        run: |
+          zip=$(find . -maxdepth 2 -name '*.zip' | head -n1)
+          if [ ! -f package.json ] && [ -n "$zip" ]; then unzip -oq "$zip"; fi
+          pkg=$(find . -name package.json -not -path '*/node_modules/*' | head -n1)
+          if [ -z "$pkg" ]; then echo "::error::Envie o zip do jogo para o repositório"; exit 1; fi
+          echo "DIR=$(dirname "$pkg")" >> "$GITHUB_ENV"
+      - name: Compilar
+        working-directory: ${{ env.DIR }}
+        run: npm install && npm run build
       - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
+        with: { path: "${{ env.DIR }}/dist" }
       - id: d
         uses: actions/deploy-pages@v4
